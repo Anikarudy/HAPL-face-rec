@@ -2,7 +2,7 @@ version: '3.4'
 
 volumes:
   postgres-data:
-  wrapper-data:
+  wrapper-postgres-data:
 
 services:
   compreface-postgres-db:
@@ -85,12 +85,28 @@ services:
       start_period: 0s
       timeout: 1s
 
+  wrapper-postgres-db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      - POSTGRES_USER=${wrapper_postgres_username:-wrapper}
+      - POSTGRES_PASSWORD=${wrapper_postgres_password:-wrapper}
+      - POSTGRES_DB=${wrapper_postgres_db:-wrapper}
+    volumes:
+      - wrapper-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${wrapper_postgres_username:-wrapper} -d ${wrapper_postgres_db:-wrapper}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   face-wrapper:
     build:
       context: ./wrapper
     restart: always
     depends_on:
       - compreface-fe
+      - wrapper-postgres-db
     ports:
       - "8080:8080"
     environment:
@@ -99,6 +115,4 @@ services:
       - MATCH_THRESHOLD=${MATCH_THRESHOLD:-0.75}
       - WARNING_THRESHOLD=${WARNING_THRESHOLD:-0.50}
       - ENROLL_ADMIN_TOKEN=${ENROLL_ADMIN_TOKEN:-}
-      - SQLITE_PATH=/data/wrapper.db
-    volumes:
-      - wrapper-data:/data
+      - DATABASE_URL=${WRAPPER_DATABASE_URL:-postgresql://${wrapper_postgres_username:-wrapper}:${wrapper_postgres_password:-wrapper}@wrapper-postgres-db:5432/${wrapper_postgres_db:-wrapper}}

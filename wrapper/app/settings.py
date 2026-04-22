@@ -14,7 +14,9 @@ class Settings(BaseSettings):
 
     enroll_admin_token: str = ""  # optional
 
-    sqlite_path: str = "/data/wrapper.db"
+    # Postgres connection string for wrapper metadata storage.
+    # Example (docker-compose): postgresql://wrapper:wrapper@wrapper-postgres-db:5432/wrapper
+    database_url: str = "postgresql://wrapper:wrapper@wrapper-postgres-db:5432/wrapper"
 
 
 settings = Settings()

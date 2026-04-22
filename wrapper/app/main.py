@@ -17,7 +17,7 @@ app = FastAPI(title="Doctor Face Verification Wrapper", version="0.1.0")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("face-wrapper")
 
-store = EnrollmentStore(settings.sqlite_path)
+store = EnrollmentStore(settings.database_url)
 client = CompreFaceClient(base_url=settings.compreface_url, api_key=settings.compreface_api_key)
 
 # Minimal static UI (webcam capture)
