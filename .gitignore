@@ -1,0 +1,44 @@
+# --- Secrets / env files ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# --- Local databases / app data ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Docker ---
+# Local override files
+compose.override.yml
+docker-compose.override.yml
+
+# --- Logs ---
+*.log
+
+# --- Node / Next.js (if present) ---
+node_modules/
+.next/
+out/
+
+# --- OS / Editor ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

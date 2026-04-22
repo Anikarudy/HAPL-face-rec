@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify Doctor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav">
+      <div class="brand">
+        <h1>Doctor verification</h1>
+        <div class="sub">Single-frame identity check using CompreFace</div>
+      </div>
+      <div>
+        <a href="/">Verify</a>
+        <a href="/enroll">Enroll</a>
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="card">
+        <h2>Verify (webcam)</h2>
+        <p class="hint">Enter the doctor_id, start webcam, then capture one frame.</p>
+
+        <div class="field">
+          <label for="doctorId">doctor_id</label>
+          <input id="doctorId" type="text" placeholder="e.g. dr_123" autocomplete="off" />
+        </div>
+
+        <div class="actions">
+          <button id="startBtn">Start webcam</button>
+          <button id="verifyBtn" disabled>Capture &amp; Verify</button>
+          <a class="smallLink" href="/enroll">Need to enroll first?</a>
+        </div>
+
+        <div id="summary" class="resultBox" style="display:none">
+          <div class="kv">
+            <div class="k">status</div><div class="v" id="s_status"></div>
+            <div class="k">doctor_id</div><div class="v" id="s_doctor"></div>
+            <div class="k">similarity</div><div class="v" id="s_similarity"></div>
+            <div class="k">confidence</div><div class="v" id="s_confidence"></div>
+            <div class="k">thresholds</div><div class="v" id="s_thresholds"></div>
+            <div class="k">reason</div><div class="v" id="s_reason"></div>
+          </div>
+        </div>
+
+        <details style="margin-top: 10px;">
+          <summary class="hint">Raw response (debug)</summary>
+          <pre id="out">(no request yet)</pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Camera</h2>
+        <p class="hint">Keep exactly one face in frame. Good lighting helps a lot.</p>
+        <div style="margin-top: 10px;">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="canvas" width="640" height="480" style="display:none"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const out = document.getElementById('out');
+  const summary = document.getElementById('summary');
+  const s_status = document.getElementById('s_status');
+  const s_doctor = document.getElementById('s_doctor');
+  const s_similarity = document.getElementById('s_similarity');
+  const s_confidence = document.getElementById('s_confidence');
+  const s_thresholds = document.getElementById('s_thresholds');
+  const s_reason = document.getElementById('s_reason');
+  const startBtn = document.getElementById('startBtn');
+  const verifyBtn = document.getElementById('verifyBtn');
+  const doctorIdEl = document.getElementById('doctorId');
+
+  let stream;
+
+  function render(data) {
+    out.textContent = JSON.stringify(data, null, 2);
+    if (!data || typeof data !== 'object') {
+      summary.style.display = 'none';
+      return;
+    }
+
+    summary.style.display = '';
+    s_status.textContent = data.status ?? '';
+    s_doctor.textContent = data.doctor_id ?? '';
+    s_similarity.textContent = (typeof data.similarity === 'number') ? data.similarity.toFixed(5) : '';
+    s_confidence.textContent = data.confidence_level ?? '';
+    if (data.thresholds && typeof data.thresholds === 'object') {
+      s_thresholds.textContent = `match=${data.thresholds.match}, warning=${data.thresholds.warning}`;
+    } else {
+      s_thresholds.textContent = '';
+    }
+    s_reason.textContent = data.reason ?? '';
+  }
+
+  startBtn.addEventListener('click', async () => {
+    render({ status: 'info', message: 'Requesting camera...' });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      verifyBtn.disabled = false;
+      render({ status: 'info', message: 'Webcam started.' });
+    } catch (e) {
+      render({ status: 'error', reason: 'camera_permission_denied', detail: String(e) });
+    }
+  });
+
+  verifyBtn.addEventListener('click', async () => {
+    const doctor_id = doctorIdEl.value.trim();
+    if (!doctor_id) {
+      render({ status: 'error', reason: 'missing_doctor_id' });
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    render({ status: 'info', message: 'Capturing frame and verifying...' });
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) {
+      render({ status: 'error', reason: 'capture_failed' });
+      return;
+    }
+
+    const form = new FormData();
+    form.append('doctor_id', doctor_id);
+    form.append('file', blob, 'frame.jpg');
+
+    try {
+      const r = await fetch('/verify-doctor', { method: 'POST', body: form });
+      let data;
+      try {
+        data = await r.json();
+      } catch {
+        data = { status: 'error', reason: 'bad_response', http_status: r.status };
+      }
+
+      // Make the common case extra clear.
+      if (r.status === 404 && data && data.reason === 'doctor_not_enrolled') {
+        data.hint = 'Enroll this doctor at /enroll first.';
+      }
+      render(data);
+    } catch (e) {
+      render({ status: 'error', reason: 'network_error', detail: String(e) });
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (stream) {
+      for (const track of stream.getTracks()) track.stop();
+    }
+  });
+</script>
+</body>
+</html>

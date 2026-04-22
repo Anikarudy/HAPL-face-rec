@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Enroll Doctor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="nav">
+      <div class="brand">
+        <h1>Doctor enrollment</h1>
+        <div class="sub">Upload one face photo to create a reference</div>
+      </div>
+      <div>
+        <a href="/">Verify</a>
+        <a href="/enroll">Enroll</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Enroll</h2>
+        <p class="hint">Use a photo with exactly one clear face (no group photos).</p>
+
+        <div class="field">
+          <label for="doctorId">doctor_id</label>
+          <input id="doctorId" type="text" placeholder="e.g. dr_123" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="photo">photo</label>
+          <input id="photo" type="file" accept="image/*" />
+        </div>
+
+        <div class="actions">
+          <button id="enrollBtn">Enroll</button>
+          <a class="smallLink" href="/">Go to verify (webcam)</a>
+        </div>
+
+        <div id="summary" class="resultBox" style="display:none">
+          <div class="kv">
+            <div class="k">doctor_id</div><div class="v" id="s_doctor"></div>
+            <div class="k">enrolled</div><div class="v" id="s_enrolled"></div>
+            <div class="k">image_id</div><div class="v" id="s_image"></div>
+            <div class="k">reason</div><div class="v" id="s_reason"></div>
+          </div>
+        </div>
+
+        <details style="margin-top: 10px;">
+          <summary class="hint">Raw response (debug)</summary>
+          <pre id="out">(no request yet)</pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const out = document.getElementById('out');
+  const summary = document.getElementById('summary');
+  const s_doctor = document.getElementById('s_doctor');
+  const s_enrolled = document.getElementById('s_enrolled');
+  const s_image = document.getElementById('s_image');
+  const s_reason = document.getElementById('s_reason');
+  const enrollBtn = document.getElementById('enrollBtn');
+  const doctorIdEl = document.getElementById('doctorId');
+  const photoEl = document.getElementById('photo');
+
+  function render(data) {
+    out.textContent = JSON.stringify(data, null, 2);
+    if (!data || typeof data !== 'object') {
+      summary.style.display = 'none';
+      return;
+    }
+    summary.style.display = '';
+    s_doctor.textContent = data.doctor_id ?? '';
+    s_enrolled.textContent = (typeof data.enrolled === 'boolean') ? String(data.enrolled) : '';
+    s_image.textContent = data.image_id ?? '';
+    s_reason.textContent = data.reason ?? '';
+  }
+
+  enrollBtn.addEventListener('click', async () => {
+    const doctor_id = doctorIdEl.value.trim();
+    const file = photoEl.files && photoEl.files[0];
+
+    if (!doctor_id) {
+      render({ status: 'error', reason: 'missing_doctor_id' });
+      return;
+    }
+    if (!file) {
+      render({ status: 'error', reason: 'invalid_image_input' });
+      return;
+    }
+
+    render({ status: 'info', message: 'Enrolling...' });
+
+    const form = new FormData();
+    form.append('doctor_id', doctor_id);
+    form.append('file', file, file.name || 'doctor.jpg');
+
+    try {
+      const r = await fetch('/enroll-doctor', { method: 'POST', body: form });
+      let data;
+      try {
+        data = await r.json();
+      } catch {
+        data = { status: 'error', reason: 'bad_response', http_status: r.status };
+      }
+      render(data);
+    } catch (e) {
+      render({ status: 'error', reason: 'network_error', detail: String(e) });
+    }
+  });
+</script>
+</body>
+</html>
