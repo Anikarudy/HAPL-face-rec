@@ -6,6 +6,10 @@ https://github.com/Anikarudy/HAPL-face-rec/raw/main/docs/demo.mp4
 
 [▶ Watch the demo video (2 min, no audio)](docs/demo.mp4): enroll a doctor, verify from a webcam frame (match / warning / no_match), safety checks, and the REST API.
 
+
+https://github.com/user-attachments/assets/201f6870-ced3-4b34-a10c-aff2363c41ea
+
+
 > Recorded on the real wrapper running locally. Faces are AI-generated, and CompreFace responses were simulated for the recording.
 
 ## About
